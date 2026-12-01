@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Расписание</title>
+<style>
+  :root {
+    --bg: #f2f3f9;
+    --card: #ffffff;
+    --text: #1b1d2a;
+    --muted: #7a7f94;
+    --accent: #4f46e5;
+    --accent-text: #ffffff;
+    --line: #eceef5;
+    --shadow: 0 6px 20px rgba(40, 44, 90, .08);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11121b; --card: #1c1e2d; --text: #f1f2f8; --muted: #9a9eb4;
+      --accent: #818cf8; --accent-text: #11121b; --line: #2a2d41;
+      --shadow: 0 6px 20px rgba(0, 0, 0, .35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11121b; --card: #1c1e2d; --text: #f1f2f8; --muted: #9a9eb4;
+    --accent: #818cf8; --accent-text: #11121b; --line: #2a2d41;
+    --shadow: 0 6px 20px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; overflow-x: hidden;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+  /* вкладки со скользящей плашкой */
+  .tabs {
+    position: relative; display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 6px; padding: 4px; margin-bottom: 20px;
+    background: var(--card); border-radius: 18px; box-shadow: var(--shadow);
+  }
+  .ind {
+    position: absolute; top: 4px; bottom: 4px; left: 4px;
+    width: calc((100% - 8px - 24px) / 5); border-radius: 14px;
+    background: var(--accent);
+    transform: translateX(calc(var(--i, 0) * (100% + 6px)));
+    transition: transform .38s var(--ease);
+  }
+  .tab {
+    position: relative; z-index: 1; padding: 11px 0; border: 0; border-radius: 14px;
+    background: transparent; color: var(--muted);
+    font: inherit; font-size: 15px; font-weight: 700;
+    transition: color .25s ease, transform .15s ease;
+  }
+  .tab:active { transform: scale(.92); }
+  .tab.sel { color: var(--accent-text); }
+  .tab.today::after {
+    content: ""; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px;
+    margin-left: -2.5px; border-radius: 50%; background: var(--accent);
+    transition: background .25s ease;
+  }
+  .tab.today.sel::after { background: var(--accent-text); }
+
+  /* страница дня */
+  .page.in-r { animation: slideR .4s var(--ease); }
+  .page.in-l { animation: slideL .4s var(--ease); }
+  .page.in-f { animation: fade .5s ease; }
+  @keyframes slideR { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+  @keyframes slideL { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+  @keyframes fade   { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 4px 14px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -.3px; }
+  .badge {
+    font-size: 12px; font-weight: 700; color: var(--accent-text); background: var(--accent);
+    padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge.soft { background: transparent; color: var(--muted); font-weight: 600; padding: 0; white-space: normal; text-align: right; }
+  .badge[hidden] { display: none; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 14px 12px 12px; background: var(--card);
+    border-radius: 18px; box-shadow: var(--shadow);
+    animation: rowIn .45s var(--ease) both;
+    animation-delay: calc(var(--i) * 45ms);
+    transition: transform .15s ease;
+  }
+  .row:active { transform: scale(.985); }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+  .num { width: 16px; flex: none; text-align: center; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .tile {
+    width: 48px; height: 48px; flex: none; border-radius: 15px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 25px; line-height: 1;
+    background: hsl(var(--h) 80% 55% / .17);
+    box-shadow: inset 0 0 0 1px hsl(var(--h) 80% 55% / .25);
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  }
+  .name { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; }
+  .tag { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .room {
+    flex: none; min-width: 38px; text-align: center; padding: 6px 10px;
+    border-radius: 12px; background: var(--bg); color: var(--muted);
+    font-size: 15px; font-weight: 700;
+  }
+  .count { text-align: center; color: var(--muted); font-size: 13px; margin-top: 16px; }
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 6px; opacity: .8; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page, .row, .ind, .tab { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" id="tabs"><div class="ind" id="ind"></div></div>
+  <div class="page" id="page">
+    <div class="head">
+      <h1 id="title"></h1>
+      <span class="badge" id="badge" hidden></span>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div class="hint">Листай пальцем влево и вправо, чтобы сменить день</div>
+</div>
+
+<script>
+// Если в расписании было «А / Б» — здесь стоит правая часть (Б).
+var SUBJ = {
+  rus:   { n: "Русский",     e: "✍️", h: 350 },
+  lit:   { n: "Литература",  e: "📚", h: 25 },
+  inf:   { n: "Информатика", e: "💻", h: 215 },
+  chem:  { n: "Химия",       e: "🧪", h: 150 },
+  geo:   { n: "География",   e: "🌍", h: 175 },
+  tech:  { n: "Технология",  e: "🛠️", h: 35 },
+  bio:   { n: "Биология",    e: "🌿", h: 120 },
+  alg:   { n: "Алгебра",     e: "➗", h: 260 },
+  geom:  { n: "Геометрия",   e: "📐", h: 285 },
+  pe:    { n: "Физкультура", e: "🏃", h: 10 },
+  hist:  { n: "История",     e: "🏛️", h: 45 },
+  eng:   { n: "Английский",  e: "🇬🇧", h: 230 },
+  music: { n: "Музыка",      e: "🎵", h: 315 },
+  obzh:  { n: "ОБЖ",         e: "🦺", h: 60 },
+  phys:  { n: "Физика",      e: "⚡", h: 200 },
+  stat:  { n: "Статистика",  e: "📊", h: 190 }
+};
+
+// [предмет, кабинет, пометка в скобках]
+var DAYS = [
+  { short: "Пн", full: "Понедельник", lessons: [["rus","62"],["lit","62"],["inf"],["chem"],["chem"],["geo"]] },
+  { short: "Вт", full: "Вторник",     lessons: [["tech"],["bio"],["bio"],["geo"],["alg"],["alg"],["geom"]] },
+  { short: "Ср", full: "Среда",       lessons: [["rus","62"],["pe"],["pe"],["hist","56"],["bio"],["eng"],["alg"],["alg","","пр"]] },
+  { short: "Чт", full: "Четверг",     lessons: [["geom","","б"],["eng","50"],["music"],["hist","56"],["hist","56"],["obzh"]] },
+  { short: "Пт", full: "Пятница",     lessons: [["rus","62"],["lit","62"],["phys"],["phys"],["eng"],["stat"],["geom","","п"],["geom","","п"]] }
+];
+
+var shown = 0, lastKey = "";
+var tabsEl = document.getElementById("tabs");
+var indEl = document.getElementById("ind");
+var pageEl = document.getElementById("page");
+var tabBtns = [];
+
+function realIndex() { return (new Date().getDay() + 6) % 7; } // 0 = Пн ... 6 = Вс
+function defaultDay() { var i = realIndex(); return i > 4 ? 0 : i; }
+function dateKey() { var d = new Date(); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+
+function plural(n) {
+  var m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return "урок";
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return "урока";
+  return "уроков";
+}
+
+DAYS.forEach(function (d, i) {
+  var b = document.createElement("button");
+  b.className = "tab";
+  b.textContent = d.short;
+  b.onclick = function () { go(i, i > shown ? 1 : -1); };
+  tabsEl.appendChild(b);
+  tabBtns.push(b);
+});
+
+function render(dir) {
+  var real = realIndex();
+  tabBtns.forEach(function (b, i) {
+    b.className = "tab" + (i === shown ? " sel" : "") + (i === real ? " today" : "");
+  });
+  indEl.style.setProperty("--i", shown);
+
+  var day = DAYS[shown];
+  document.getElementById("title").textContent = day.full;
+
+  var badge = document.getElementById("badge");
+  if (shown === real) { badge.hidden = false; badge.className = "badge"; badge.textContent = "Сегодня"; }
+  else if (real > 4 && shown === 0) { badge.hidden = false; badge.className = "badge soft"; badge.textContent = "Сегодня выходной"; }
+  else { badge.hidden = true; }
+
+  var list = document.getElementById("list");
+  list.innerHTML = "";
+  day.lessons.forEach(function (l, i) {
+    var s = SUBJ[l[0]];
+    var row = document.createElement("div");
+    row.className = "row";
+    row.style.setProperty("--i", i);
+
+    var num = document.createElement("div"); num.className = "num"; num.textContent = i + 1;
+    var tile = document.createElement("div"); tile.className = "tile"; tile.style.setProperty("--h", s.h); tile.textContent = s.e;
+    var name = document.createElement("div"); name.className = "name"; name.textContent = s.n;
+    if (l[2]) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "(" + l[2] + ")"; name.appendChild(tag); }
+
+    row.appendChild(num); row.appendChild(tile); row.appendChild(name);
+    if (l[1]) { var room = document.createElement("div"); room.className = "room"; room.textContent = l[1]; row.appendChild(room); }
+    list.appendChild(row);
+  });
+
+  var n = day.lessons.length;
+  document.getElementById("count").textContent = n + " " + plural(n);
+
+  pageEl.classList.remove("in-l", "in-r", "in-f");
+  void pageEl.offsetWidth;
+  pageEl.classList.add(dir > 0 ? "in-r" : dir < 0 ? "in-l" : "in-f");
+}
+
+function go(i, dir) { if (i === shown) return; shown = i; render(dir); }
+function step(delta) { go((shown + delta + 5) % 5, delta); }
+
+// свайп
+var x0 = null, y0 = null;
+document.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+document.addEventListener("touchend", function (e) {
+  if (x0 === null) return;
+  var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+  x0 = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+// новый день или возвращение в приложение — снова показываем сегодняшний день
+function checkDay() {
+  var k = dateKey();
+  if (k !== lastKey) { lastKey = k; shown = defaultDay(); render(0); }
+}
+document.addEventListener("visibilitychange", function () { if (!document.hidden) checkDay(); });
+setInterval(checkDay, 60000);
+checkDay();
+
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  navigator.serviceWorker.register("sw.js").catch(function () {});
+}
+</script>
+</body>
+</html>
